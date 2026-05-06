@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gerenciador de Contatos</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: Arial, sans-serif;
+        background-color: #f4f4f4;
+        padding: 40px 20px;
+      }
+
+      .logo {
+        display: block;
+        margin: 0 auto 20px;
+        max-width: 200px;
+      }
+
+      h1 {
+        text-align: center;
+        margin-bottom: 30px;
+        color: #333;
+      }
+
+      .container {
+        max-width: 700px;
+        margin: 0 auto;
+      }
+
+      form {
+        background: #fff;
+        padding: 24px;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+        margin-bottom: 30px;
+      }
+
+      form h2 {
+        margin-bottom: 16px;
+        color: #444;
+        font-size: 18px;
+      }
+
+      form input {
+        width: 100%;
+        padding: 10px;
+        margin-bottom: 12px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        font-size: 14px;
+      }
+
+      form button {
+        width: 100%;
+        padding: 10px;
+        background-color: #4a90e2;
+        color: #fff;
+        border: none;
+        border-radius: 4px;
+        font-size: 15px;
+        cursor: pointer;
+      }
+
+      form button:hover {
+        background-color: #357abd;
+      }
+
+      #mensagem {
+        margin-bottom: 12px;
+        padding: 10px;
+        border-radius: 4px;
+        font-size: 14px;
+        display: none;
+      }
+
+      #mensagem.sucesso {
+        background-color: #d4edda;
+        color: #155724;
+      }
+
+      #mensagem.erro {
+        background-color: #f8d7da;
+        color: #721c24;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: #fff;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+      }
+
+      thead {
+        background-color: #4a90e2;
+        color: #fff;
+      }
+
+      th, td {
+        padding: 12px 16px;
+        text-align: left;
+        font-size: 14px;
+      }
+
+      tbody tr:nth-child(even) {
+        background-color: #f9f9f9;
+      }
+
+      .btn-editar {
+        background-color: #f0ad4e;
+        color: #fff;
+        border: none;
+        padding: 6px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        margin-right: 6px;
+      }
+
+      .btn-editar:hover {
+        background-color: #d9882a;
+      }
+
+      .btn-excluir {
+        background-color: #e74c3c;
+        color: #fff;
+        border: none;
+        padding: 6px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+
+      .btn-excluir:hover {
+        background-color: #c0392b;
+      }
+
+      #cancelar-edicao {
+        width: 100%;
+        padding: 8px;
+        margin-top: -4px;
+        margin-bottom: 12px;
+        background-color: #aaa;
+        color: #fff;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        display: none;
+      }
+
+      #cancelar-edicao:hover {
+        background-color: #888;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <img src="/logo-portdata.jpg" alt="Logo Portdata" class="logo" />
+      <h1>Gerenciador de Contatos</h1>
+
+      <form id="form-contato">
+        <h2 id="form-titulo">Adicionar Contato</h2>
+        <div id="mensagem"></div>
+        <input type="hidden" id="contato-id" />
+        <input type="text" id="input-nome" placeholder="Nome completo" required />
+        <input type="text" id="input-telefone" placeholder="Telefone" required />
+        <button type="submit" id="btn-submit">Adicionar</button>
+        <button type="button" id="cancelar-edicao">Cancelar edição</button>
+      </form>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th>Telefone</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tabela-contatos">
+          <tr>
+            <td colspan="3">Carregando...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <script>
+      const API_URL = '/contatos';
+
+      const form = document.getElementById('form-contato');
+      const inputNome = document.getElementById('input-nome');
+      const inputTelefone = document.getElementById('input-telefone');
+      const contatoId = document.getElementById('contato-id');
+      const formTitulo = document.getElementById('form-titulo');
+      const btnSubmit = document.getElementById('btn-submit');
+      const btnCancelar = document.getElementById('cancelar-edicao');
+      const mensagemEl = document.getElementById('mensagem');
+      const tabelaContatos = document.getElementById('tabela-contatos');
+
+      function exibirMensagem(texto, tipo) {
+        mensagemEl.textContent = texto;
+        mensagemEl.className = tipo;
+        mensagemEl.style.display = 'block';
+        setTimeout(() => {
+          mensagemEl.style.display = 'none';
+        }, 3000);
+      }
+
+      async function carregarContatos() {
+        const response = await fetch(API_URL);
+        const contatos = await response.json();
+
+        if (contatos.length === 0) {
+          tabelaContatos.innerHTML = '<tr><td colspan="3">Nenhum contato cadastrado.</td></tr>';
+          return;
+        }
+
+        tabelaContatos.innerHTML = contatos
+          .map(
+            (c) => `
+          <tr>
+            <td>${c.nome}</td>
+            <td>${c.telefone}</td>
+            <td>
+              <button class="btn-editar" onclick="iniciarEdicao(${c.id}, '${c.nome}', '${c.telefone}')">Editar</button>
+              <button class="btn-excluir" onclick="excluirContato(${c.id})">Excluir</button>
+            </td>
+          </tr>
+        `
+          )
+          .join('');
+      }
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        const nome = inputNome.value.trim();
+        const telefone = inputTelefone.value.trim();
+        const id = contatoId.value;
+
+        const body = { nome, telefone };
+
+        if (id) {
+          const response = await fetch(`${API_URL}/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+
+          if (response.ok) {
+            exibirMensagem('Contato atualizado com sucesso!', 'sucesso');
+            encerrarEdicao();
+          } else {
+            const data = await response.json();
+            exibirMensagem(data.error || 'Erro ao atualizar contato.', 'erro');
+          }
+        } else {
+          const response = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+
+          if (response.ok) {
+            exibirMensagem('Contato adicionado com sucesso!', 'sucesso');
+            form.reset();
+          } else {
+            const data = await response.json();
+            exibirMensagem(data.error || 'Erro ao adicionar contato.', 'erro');
+          }
+        }
+
+        carregarContatos();
+      });
+
+      function iniciarEdicao(id, nome, telefone) {
+        contatoId.value = id;
+        inputNome.value = nome;
+        inputTelefone.value = telefone;
+        formTitulo.textContent = 'Editar Contato';
+        btnSubmit.textContent = 'Salvar';
+        btnCancelar.style.display = 'block';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function encerrarEdicao() {
+        contatoId.value = '';
+        form.reset();
+        formTitulo.textContent = 'Adicionar Contato';
+        btnSubmit.textContent = 'Adicionar';
+        btnCancelar.style.display = 'none';
+      }
+
+      btnCancelar.addEventListener('click', encerrarEdicao);
+
+      async function excluirContato(id) {
+        const confirmado = confirm('Deseja realmente excluir este contato?');
+        if (!confirmado) return;
+
+        const response = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+
+        if (response.ok) {
+          exibirMensagem('Contato excluído com sucesso!', 'sucesso');
+          carregarContatos();
+        } else {
+          exibirMensagem('Erro ao excluir contato.', 'erro');
+        }
+      }
+
+      carregarContatos();
+    </script>
+  </body>
+</html>
